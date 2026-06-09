@@ -48,25 +48,31 @@ Node.js (v20.16.0+ recommended)
 2. Run the Go Backend
 Open a terminal, navigate to your backend folder, install dependencies, and start the server:
 
-Bash
+```Bash
 cd backend
 go mod tidy
 go run cmd/api/main.go
+```
+
 The backend server will successfully initialize on http://localhost:8080.
 
 3. Run the Next.js Frontend
 Open a second terminal window, navigate to the frontend folder, install packages, and boot up the development client:
 
-Bash
+```Bash
 cd frontend
 npm install
 npm run dev
+```
 The web client will be live and ready at http://localhost:3000.
 
 ---
 ## 🧪 How to Simulate a Live Group Order
 Testing real-time synchronized features locally requires isolating your active browser sessions:
 Open your standard browser window (Window A) and navigate to http://localhost:3000.
+
 Enter your name and type a Room ID (e.g., 123), then click Enter Food Court Room.
+
 Open a separate Incognito / Private Browsing window (Window B) and navigate to the exact same room link or join using the landing page with a different name.
+
 Position the windows side-by-side. Add an item from any restaurant in Window A, and watch the card layout populate instantly in Window B via WebSockets without manual page refreshes!
