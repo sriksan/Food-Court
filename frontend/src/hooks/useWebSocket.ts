@@ -71,5 +71,35 @@ export function useWebSocket(roomId: string, username: string, password: string)
     }
   };
 
-  return { roomState, addItem, error };
+  const removeItem = (itemId: string) => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      ws.current.send(
+        JSON.stringify({
+          action: "REMOVE_ITEM",
+          itemId,
+        })
+      );
+    }
+  };
+
+  const editItem = (itemId: string, restaurant: string, itemName: string) => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      ws.current.send(
+        JSON.stringify({
+          action: "EDIT_ITEM",
+          itemId,
+          restaurant,
+          itemName,
+        })
+      );
+    }
+  };
+
+  const clearCart = () => {
+    ws.current?.send(JSON.stringify({ 
+      action: "CLEAR_CART" 
+    }));
+  };
+
+  return { roomState, addItem, removeItem, editItem, clearCart, error };
 }

@@ -10,9 +10,14 @@ export default function RoomPage({ params }: { params: Promise<{ id: string }> }
   const [username] = useState(() => searchParams.get("username") || `Guest_${Math.floor(Math.random() * 1000)}`);
   const password = searchParams.get("password") || "";
   
-  const { roomState, addItem, error } = useWebSocket(roomId, username, password);
+  const { roomState, addItem, removeItem, editItem, clearCart, error } = useWebSocket(roomId, username, password);
   const [restaurant, setRestaurant] = useState("");
   const [itemName, setItemName] = useState("");
+
+  // Local UI states to track inline editing active item cards
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editRestaurant, setEditRestaurant] = useState("");
+  const [editItemName, setEditItemName] = useState("");
 
   const handleAddItemSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,12 +205,32 @@ export default function RoomPage({ params }: { params: Promise<{ id: string }> }
               paddingBottom: "8px",
               display: "flex",
               justifyContent: "space-between",
+              alignItems: "center",
               color: "#ffffff"
             }}>
               <span>{person === username ? "🛒 You" : `👤 ${person}`}</span>
-              <span style={{ fontSize: "0.85rem", color: "#9ca3af", fontWeight: "normal" }}>
-                {items.length} {items.length === 1 ? "item" : "items"}
-              </span>
+              
+              {/* Conditional Action: Show Clear All link if the card user is the logged-in client */}
+              {person === username && items.length > 0 ? (
+                <button
+                  onClick={clearCart}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "#f87171",
+                    fontSize: "0.8rem",
+                    cursor: "pointer",
+                    textDecoration: "underline",
+                    padding: 0
+                  }}
+                >
+                  Clear All
+                </button>
+              ) : (
+                <span style={{ fontSize: "0.85rem", color: "#9ca3af", fontWeight: "normal" }}>
+                  {items.length} {items.length === 1 ? "item" : "items"}
+                </span>
+              )}
             </h3>
             
             {items.length === 0 ? (
@@ -220,15 +245,128 @@ export default function RoomPage({ params }: { params: Promise<{ id: string }> }
                       borderBottom: "1px solid #1f2937", 
                       fontSize: "0.95rem",
                       display: "flex",
-                      flexDirection: "column"
+                      justifyContent: "space-between",
+                      alignItems: "center"
                     }}
                   >
-                    <span style={{ fontSize: "0.75rem", color: "#3b82f6", fontWeight: "700", textTransform: "uppercase" }}>
-                      {item.restaurant}
-                    </span>
-                    <span style={{ color: "#e5e7eb", marginTop: "2px" }}>
-                      {item.itemName}
-                    </span>
+                    {/* Inline Editing Mode Interface */}
+                    {editingId === item.id ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%" }}>
+                        <input
+                          value={editRestaurant}
+                          onChange={(e) => setEditRestaurant(e.target.value)}
+                          style={{
+                            padding: "0.4rem",
+                            borderRadius: "6px",
+                            border: "1px solid #4b5563",
+                            backgroundColor: "#1f2937",
+                            color: "#ffffff",
+                            fontSize: "0.85rem"
+                          }}
+                        />
+                        <input
+                          value={editItemName}
+                          onChange={(e) => setEditItemName(e.target.value)}
+                          style={{
+                            padding: "0.4rem",
+                            borderRadius: "6px",
+                            border: "1px solid #4b5563",
+                            backgroundColor: "#1f2937",
+                            color: "#ffffff",
+                            fontSize: "0.85rem"
+                          }}
+                        />
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          <button
+                            onClick={() => {
+                              if (!editRestaurant.trim() || !editItemName.trim()) return;
+                              editItem(item.id, editRestaurant.trim(), editItemName.trim());
+                              setEditingId(null);
+                            }}
+                            style={{
+                              padding: "4px 10px",
+                              backgroundColor: "#10b981",
+                              color: "#fff",
+                              border: "none",
+                              borderRadius: "4px",
+                              fontSize: "0.8rem",
+                              fontWeight: "600",
+                              cursor: "pointer"
+                            }}
+                          >
+                            Save
+                          </button>
+                          <button
+                            onClick={() => setEditingId(null)}
+                            style={{
+                              padding: "4px 10px",
+                              backgroundColor: "#4b5563",
+                              color: "#fff",
+                              border: "none",
+                              borderRadius: "4px",
+                              fontSize: "0.8rem",
+                              fontWeight: "600",
+                              cursor: "pointer"
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Read-Only text layout */}
+                        <div style={{ display: "flex", flexDirection: "column" }}>
+                          <span style={{ fontSize: "0.75rem", color: "#3b82f6", fontWeight: "700", textTransform: "uppercase" }}>
+                            {item.restaurant}
+                          </span>
+                          <span style={{ color: "#e5e7eb", marginTop: "2px" }}>
+                            {item.itemName}
+                          </span>
+                        </div>
+
+                        {/* Card Options Action HUD: Guarded via Owner Isolation constraints */}
+                        {person === username && (
+                          <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                            <button
+                              onClick={() => {
+                                setEditingId(item.id);
+                                setEditRestaurant(item.restaurant);
+                                setEditItemName(item.itemName);
+                              }}
+                              style={{
+                                background: "none",
+                                border: "none",
+                                color: "#9ca3af",
+                                cursor: "pointer",
+                                fontSize: "0.85rem",
+                                padding: 0
+                              }}
+                              onMouseOver={(e) => (e.currentTarget.style.color = "#ffffff")}
+                              onMouseOut={(e) => (e.currentTarget.style.color = "#9ca3af")}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => removeItem(item.id)}
+                              style={{
+                                background: "none",
+                                border: "none",
+                                color: "#ef4444",
+                                cursor: "pointer",
+                                fontSize: "1.1rem",
+                                fontWeight: "bold",
+                                padding: 0
+                              }}
+                              onMouseOver={(e) => (e.currentTarget.style.color = "#f87171")}
+                              onMouseOut={(e) => (e.currentTarget.style.color = "#ef4444")}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

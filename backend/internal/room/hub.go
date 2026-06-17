@@ -80,6 +80,7 @@ func (h *Hub) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 // IncomingAction payload structure from frontend
 type IncomingAction struct {
 	Action string `json:"action"` // e.g., "ADD_ITEM"
+	ItemID string `json:"itemId,omitempty"`
 	Restaurant string `json:"restaurant"`
 	ItemName string `json:"itemName"`
 }
@@ -102,25 +103,61 @@ func (h *Hub) listenToClient(c *Client, username string) {
 		if err := json.Unmarshal(message, &action); err != nil {
 			continue
 		}
+		
+		c.Room.Mutex.Lock()
 
-		if action.Action == "ADD_ITEM" {
-            c.Room.Mutex.Lock()
-            
-            if _, exists := c.Room.SharedCart[username]; !exists {
-                c.Room.SharedCart[username] = []CartItem{}
-            }
+		switch action.Action {
+			case "ADD_ITEM":
+					
+					if _, exists := c.Room.SharedCart[username]; !exists {
+						c.Room.SharedCart[username] = []CartItem{}
+					}
 
-            newItem := CartItem{
-                ID: fmt.Sprintf("%d", len(c.Room.SharedCart[username])+1),
-                Restaurant: action.Restaurant,
-                ItemName:   action.ItemName,
-			}
-            
-            c.Room.SharedCart[username] = append(c.Room.SharedCart[username], newItem)
-            c.Room.Mutex.Unlock()
+					newItem := CartItem{
+						ID: fmt.Sprintf("%d", len(c.Room.SharedCart[username])+1),
+						Restaurant: action.Restaurant,
+						ItemName:   action.ItemName,
+					}
+					
+					c.Room.SharedCart[username] = append(c.Room.SharedCart[username], newItem)
+					c.Room.Mutex.Unlock()
 
-            h.BroadcastRoomState(c.Room)
-        }
+				h.BroadcastRoomState(c.Room)
+
+			case "REMOVE_ITEM":
+				userItems := c.Room.SharedCart[username]
+				for i, item := range userItems {
+					if item.ID == action.ItemID {
+						// Slices out index 'i' by merging everything before and after it
+						c.Room.SharedCart[username] = append(userItems[:i], userItems[i+1:]...)
+						break
+					}
+				}
+				c.Room.Mutex.Unlock()
+				h.BroadcastRoomState(c.Room)
+	
+			case "EDIT_ITEM":
+				userItems := c.Room.SharedCart[username]
+				for i, item := range userItems {
+					if item.ID == action.ItemID {
+						// Directly update both fields beautifully since we have them in IncomingAction!
+						userItems[i].Restaurant = action.Restaurant
+						userItems[i].ItemName = action.ItemName
+						break
+					}
+				}
+				c.Room.Mutex.Unlock()
+				h.BroadcastRoomState(c.Room)
+	
+			case "CLEAR_CART":
+				// Overwrites their map entry with a fresh, blank array
+				c.Room.SharedCart[username] = []CartItem{}
+				c.Room.Mutex.Unlock()
+				h.BroadcastRoomState(c.Room)
+			
+			default:
+				c.Room.Mutex.Unlock()
+		}
 	}
 }
 
