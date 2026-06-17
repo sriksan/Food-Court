@@ -7,9 +7,10 @@ import { useWebSocket } from "@/hooks/useWebSocket";
 export default function RoomPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: roomId } = use(params);
   const searchParams = useSearchParams();
-  const username = searchParams.get("username") || `Guest_${Math.floor(Math.random() * 1000)}`;
+  const [username] = useState(() => searchParams.get("username") || `Guest_${Math.floor(Math.random() * 1000)}`);
+  const password = searchParams.get("password") || "";
   
-  const { roomState, addItem } = useWebSocket(roomId, username);
+  const { roomState, addItem, error } = useWebSocket(roomId, username, password);
   const [restaurant, setRestaurant] = useState("");
   const [itemName, setItemName] = useState("");
 
@@ -20,6 +21,58 @@ export default function RoomPage({ params }: { params: Promise<{ id: string }> }
     setRestaurant("");
     setItemName("");
   };
+
+  if (error) {
+    return (
+      <div style={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        minHeight: "100vh",
+        backgroundColor: "#000000",
+        padding: "1rem",
+        boxSizing: "border-box",
+        fontFamily: "system-ui, sans-serif"
+      }}>
+        <div style={{
+          backgroundColor: "#111827",
+          padding: "2rem",
+          borderRadius: "16px",
+          boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.5)",
+          width: "100%",
+          maxWidth: "400px",
+          border: "1px solid #ef4444",
+          boxSizing: "border-box",
+          textAlign: "center"
+        }}>
+          <h2 style={{ fontSize: "1.5rem", fontWeight: "bold", color: "#ef4444", margin: "0 0 1rem 0" }}>
+            Connection Error
+          </h2>
+          <p style={{ color: "#d1d5db", fontSize: "0.95rem", marginBottom: "1.5rem", lineHeight: "1.5" }}>
+            {error}
+          </p>
+          <button
+            onClick={() => window.location.href = "/"}
+            style={{
+              backgroundColor: "#2563eb",
+              color: "#ffffff",
+              padding: "0.75rem 1.5rem",
+              borderRadius: "8px",
+              border: "none",
+              fontSize: "1rem",
+              fontWeight: "600",
+              cursor: "pointer",
+              transition: "background-color 0.2s"
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "#1d4ed8")}
+            onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "#2563eb")}
+          >
+            Go Back Home
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ 

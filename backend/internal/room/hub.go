@@ -2,6 +2,7 @@ package room
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"sync"
@@ -33,24 +34,35 @@ func NewHub() *Hub {
 func (h *Hub) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	roomID := r.URL.Query().Get("roomId")
 	username := r.URL.Query().Get("username")
-	if roomID == "" || username == "" {
-		http.Error(w, "Missing roomId or username", http.StatusBadRequest)
+	password := r.URL.Query().Get("password")
+	if roomID == "" || username == "" || password == "" {
+		http.Error(w, "Missing fields", http.StatusBadRequest)
 		return
 	}
 
-	conn, err := upgrader.Upgrade(w, r, nil)
+	// Creating new rooms with RoomID and password
+	h.Mutex.Lock()
+	rm, exists := h.Rooms[roomID]
+	if !exists {
+		rm = NewRoom(roomID, password)
+		h.Rooms[roomID] = rm
+	}
+	h.Mutex.Unlock()
+
+	// Verify the password for existing rooms
+	rm.Mutex.RLock()
+    if rm.Password != password {
+        rm.Mutex.RUnlock()
+        http.Error(w, "Incorrect room password", http.StatusUnauthorized)
+        return
+    }
+    rm.Mutex.RUnlock()
+
+    conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("WS Upgrade error: %v", err)
 		return
 	}
-
-	h.Mutex.Lock()
-	rm, exists := h.Rooms[roomID]
-	if !exists {
-		rm = NewRoom(roomID)
-		h.Rooms[roomID] = rm
-	}
-	h.Mutex.Unlock()
 
 	client := &Client{Room: rm, Conn: conn}
 
@@ -67,9 +79,9 @@ func (h *Hub) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 // IncomingAction payload structure from frontend
 type IncomingAction struct {
-	Action     string   `json:"action"` // e.g., "ADD_ITEM"
-	Restaurant string   `json:"restaurant"`
-	ItemName   string   `json:"itemName"`
+	Action string `json:"action"` // e.g., "ADD_ITEM"
+	Restaurant string `json:"restaurant"`
+	ItemName string `json:"itemName"`
 }
 
 func (h *Hub) listenToClient(c *Client, username string) {
@@ -92,19 +104,23 @@ func (h *Hub) listenToClient(c *Client, username string) {
 		}
 
 		if action.Action == "ADD_ITEM" {
-			c.Room.Mutex.Lock()
-			newItem := CartItem{
-				ID:         string(rune(len(c.Room.SharedCart[username]) + 1)), // Simple basic ID generation
-				Restaurant: action.Restaurant,
-				ItemName:   action.ItemName,
-			}
-			// Append item under the specific user's map key
-			c.Room.SharedCart[username] = append(c.Room.SharedCart[username], newItem)
-			c.Room.Mutex.Unlock()
+            c.Room.Mutex.Lock()
+            
+            if _, exists := c.Room.SharedCart[username]; !exists {
+                c.Room.SharedCart[username] = []CartItem{}
+            }
 
-			// Broadcast updated state to everyone in the room
-			h.BroadcastRoomState(c.Room)
-		}
+            newItem := CartItem{
+                ID: fmt.Sprintf("%d", len(c.Room.SharedCart[username])+1),
+                Restaurant: action.Restaurant,
+                ItemName:   action.ItemName,
+			}
+            
+            c.Room.SharedCart[username] = append(c.Room.SharedCart[username], newItem)
+            c.Room.Mutex.Unlock()
+
+            h.BroadcastRoomState(c.Room)
+        }
 	}
 }
 

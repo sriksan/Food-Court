@@ -11,25 +11,53 @@ interface RoomState {
   sharedCart: Record<string, CartItem[]>; // Map/Object matching Go's backend structure
 }
 
-export function useWebSocket(roomId: string, username: string) {
+export function useWebSocket(roomId: string, username: string, password: string) {
   const [roomState, setRoomState] = useState<RoomState | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const ws = useRef<WebSocket | null>(null);
 
+  const [prevParams, setPrevParams] = useState({ roomId, username, password });
+
+  if (prevParams.roomId !== roomId || prevParams.username !== username || prevParams.password !== password) {
+    setPrevParams({ roomId, username, password });
+    setError(null);
+    setRoomState(null);
+  }
+
   useEffect(() => {
-    if (!roomId || !username) return;
+    if (!roomId || !username || !password) return;
 
-    // Connect to the Go backend websocket endpoint
-    ws.current = new WebSocket(`ws://localhost:8080/ws?roomId=${roomId}&username=${username}`);
+    const wsUrl = `ws://localhost:8080/ws?roomId=${encodeURIComponent(roomId)}&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
+    const socket = new WebSocket(wsUrl);
+    ws.current = socket;
 
-    ws.current.onmessage = (event) => {
-      const data: RoomState = JSON.parse(event.data);
-      setRoomState(data);
+    socket.onopen = () => {
+      setError(null);
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const data: RoomState = JSON.parse(event.data);
+        setRoomState(data);
+      } catch (err) {
+        console.error("Error parsing websocket message:", err);
+      }
+    };
+
+    socket.onerror = () => {
+      setError("Failed to connect to the room. The server might be down or incorrect password was supplied.");
+    };
+
+    socket.onclose = (event) => {
+      if (!event.wasClean) {
+        setError("Connection lost. Please verify the room password and server status.");
+      }
     };
 
     return () => {
-      ws.current?.close();
+      socket.close();
     };
-  }, [roomId, username]);
+  }, [roomId, username, password]);
 
   const addItem = (restaurant: string, itemName: string) => {
     if (ws.current && ws.current.readyState === WebSocket.OPEN) {
@@ -43,5 +71,5 @@ export function useWebSocket(roomId: string, username: string) {
     }
   };
 
-  return { roomState, addItem };
+  return { roomState, addItem, error };
 }

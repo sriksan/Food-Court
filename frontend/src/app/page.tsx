@@ -7,13 +7,14 @@ export default function LandingPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [roomId, setRoomId] = useState("");
+  const [password, setPassword] = useState("");
 
   const handleJoinOrCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !roomId.trim()) return alert("Please fill out all fields!");
+    if (!username.trim() || !roomId.trim() || !password.trim()) return alert("Please fill out all fields!");
 
     const cleanRoomId = roomId.trim().toLowerCase().replace(/\s+/g, "-");
-    router.push(`/room/${cleanRoomId}?username=${encodeURIComponent(username.trim())}`);
+    router.push(`/room/${cleanRoomId}?username=${encodeURIComponent(username.trim())}&password=${encodeURIComponent(password.trim())}`);
   };
 
   return (
@@ -78,6 +79,28 @@ export default function LandingPage() {
               placeholder="e.g., 123"
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "0.75rem",
+                borderRadius: "8px",
+                border: "1px solid #374151",
+                backgroundColor: "#1f2937",
+                color: "#ffffff",
+                fontSize: "1rem",
+                boxSizing: "border-box"
+              }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.875rem", fontWeight: "600", color: "#e5e7eb", marginBottom: "0.5rem" }}>
+              Room Password
+            </label>
+            <input
+              type="password"
+              placeholder="Enter room password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               style={{
                 width: "100%",
                 padding: "0.75rem",
